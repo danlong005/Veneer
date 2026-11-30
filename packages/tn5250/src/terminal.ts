@@ -36,8 +36,6 @@ export class Terminal {
   private readonly opts: TerminalOptions;
   /** The Read command awaiting an AID key, if any. */
   private pendingRead: number | null = null;
-  /** The first SF after a Read command clears the format table. */
-  private clearFormatTableOnSF = false;
   /** Cursor position set by an IC order, applied when the keyboard unlocks. */
   private insertCursor: number | null = null;
 
@@ -122,7 +120,6 @@ export class Terminal {
           i += 2;
           this.applyCc1(cc1);
           this.pendingRead = cmd;
-          this.clearFormatTableOnSF = true;
           this.applyCc2(cc2);
           break;
         }
@@ -166,7 +163,6 @@ export class Terminal {
           i += len;
           s.errorRow = params[3] ?? 0;
           s.clearFormatTable();
-          this.clearFormatTableOnSF = false;
           break;
         }
         case Order.RA: {
@@ -241,11 +237,11 @@ export class Terminal {
           i += 2;
           s.buffer[addr] = attr;
           addr = (addr + 1) % s.size;
+          // A field is added to the format table, replacing any at the same place. The
+          // table is cleared only by Clear Unit, Clear Format Table and SOH: when the
+          // system pages a subfile it redefines just the subfile's fields, after a read
+          // and without an SOH, and the control record's fields must stay.
           if (ffw !== 0) {
-            if (this.clearFormatTableOnSF) {
-              s.clearFormatTable();
-              this.clearFormatTableOnSF = false;
-            }
             s.defineField({ start: addr, length, ffw, fcws, attr });
           }
           break;

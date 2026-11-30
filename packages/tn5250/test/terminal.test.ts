@@ -102,10 +102,21 @@ test('only changed values set MDT', () => {
   assert.deepEqual([...sent[0]!.subarray(10)], [6, 53, 0xf1]);
 });
 
-test('first SF after a read replaces the format table', () => {
+// Paging a subfile: after a read, the system redefines only the subfile's fields, with no
+// SOH. The fields it doesn't redefine (the control record's) stay, as on a real terminal.
+test('SFs after a read add to the format table, replacing fields at the same place', () => {
+  const t = signOn();
+  t.terminal.sendAid(0xf5);
+  t.host([...wtd(0x00, UNLOCK, ...sba(7, 52), ...sf(0x4000, 0x20, 10), ...sba(10, 10), ...sf(0x4000, 0x20, 4)), ...readMdt()]);
+  const fields = snapshot(t.terminal.screen, cp).fields;
+  assert.deepEqual(fields.map((f) => f.id), ['6:53', '7:53', '10:11']);
+  assert.equal(t.terminal.screen.fields.find((f) => f.start === 6 * 80 + 52)!.attr, 0x20);
+});
+
+test('SOH clears the format table', () => {
   const t = signOn();
   t.terminal.sendAid(0xf1);
-  t.host([...wtd(0x00, UNLOCK, ...sba(10, 10), ...sf(0x4000, 0x20, 4)), ...readMdt()]);
+  t.host([...wtd(0x00, UNLOCK, 0x01, 0x07, 0, 0, 0, 0x18, 0, 0, 0, ...sba(10, 10), ...sf(0x4000, 0x20, 4)), ...readMdt()]);
   assert.deepEqual(snapshot(t.terminal.screen, cp).fields.map((f) => f.id), ['10:11']);
 });
 
