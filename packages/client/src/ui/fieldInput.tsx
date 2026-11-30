@@ -131,7 +131,8 @@ export function FieldInput(props: {
         value={current}
         onChange={(e) => binding.onChange(field, e.target.value)}
       >
-        <option value="" />
+        {/* An empty choice for blanks, unless the choices have their own (such as "=All"). */}
+        {!options.some((o) => o.value === '') && <option value="" />}
         {options.map((o) => (
           // A compact select shows only the code once chosen, so it fits the column.
           <option key={o.value} value={o.value}>
